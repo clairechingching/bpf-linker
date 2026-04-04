@@ -11,6 +11,7 @@ use std::{
 };
 
 use ar::Archive;
+// use iter::{IterBasicBlocks as _, IterModuleFunctions as _, IterInstructions as _, IterModuleGlobalAliases as _, IterModuleGlobals as _};
 use llvm_sys::{
     error_handling::{LLVMEnablePrettyStackTrace, LLVMInstallFatalErrorHandler},
     target_machine::LLVMCodeGenFileType,
@@ -701,6 +702,14 @@ where
                 .map(|s| s.as_bytes().into()),
         );
     };
+
+    if module.has_128_mul() {
+        export_symbols.extend(
+            ["__multi3"]
+                .into_iter()
+                .map(|s| s.as_bytes().into()),
+        );
+    }
     debug!(
         "linking exporting symbols {:?}, opt level {:?}",
         export_symbols, optimize

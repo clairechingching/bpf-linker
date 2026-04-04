@@ -5,13 +5,15 @@ use llvm_sys::{
     bit_writer::LLVMWriteBitcodeToFile,
     core::{
         LLVMCreateMemoryBufferWithMemoryRangeCopy, LLVMDisposeMessage, LLVMDisposeModule,
-        LLVMGetTarget, LLVMPrintModuleToFile, LLVMPrintModuleToString,
+        LLVMGetTarget, LLVMPrintModuleToFile, LLVMPrintModuleToString, LLVMGetInstructionOpcode, 
+        LLVMGetIntTypeWidth, LLVMTypeOf, LLVMGetOperand
     },
     debuginfo::LLVMStripModuleDebugInfo,
     prelude::LLVMModuleRef,
 };
 
 use crate::llvm::{MemoryBuffer, Message, types::context::LLVMContext};
+use crate::llvm::iter::{IterBasicBlocks as _, IterModuleFunctions as _, IterInstructions as _};
 
 pub(crate) struct LLVMModule<'ctx> {
     pub(super) module: LLVMModuleRef,
@@ -29,6 +31,23 @@ impl LLVMModule<'_> {
 
     pub(crate) fn get_target(&self) -> *const c_char {
         unsafe { LLVMGetTarget(self.module) }
+    }
+
+    pub(crate) fn has_128_mul(&self) -> bool {
+        let mut has_128_mul = false;
+        for func in self.as_mut_ptr().functions_iter() {
+            for bb in func.basic_blocks_iter() {
+                for instr in bb.instructions_iter() {
+                    unsafe{
+                        if LLVMGetInstructionOpcode(instr) == llvm_sys::LLVMOpcode::LLVMMul
+                            && LLVMGetIntTypeWidth(LLVMTypeOf(LLVMGetOperand(instr, 0))) == 128 {
+                                has_128_mul = true;
+                        }
+                    }
+                }
+            }
+        }
+        has_128_mul
     }
 
     pub(crate) fn write_bitcode_to_path(&self, path: &CStr) -> Result<(), std::io::Error> {
